@@ -5,7 +5,7 @@ import { DayBars } from '../charts/DayBars'
 import { useAuth } from '../../contexts/AuthContext'
 import { UNITS } from '../../demo/profiles'
 import { dailySales, deliveryForUnit, loadGoals, monthProgress, periodSummary, salesPeriods, seloForUnit, weeklyWaste } from '../../demo/data'
-import { AvisoFicticio, Farol, Vazio, type EstadoMeta } from '../painel/ui'
+import { AvisoFicticio, BotaoDetalhes, Farol, Vazio, useAberto, type EstadoMeta } from '../painel/ui'
 
 /** Cores fixas das lojas (tokens do Lovable). */
 export const UNIT_COLORS: Record<string, string> = {
@@ -140,6 +140,7 @@ export function GoalAlerts() {
   const alertas = useGoalAlerts()
   const fora = alertas.filter((a) => a.estado === 'fora')
   const [todos, setTodos] = useState(false)
+  const [aberto, alternar] = useAberto('visao-alertas')
   const visiveis = todos ? alertas : fora
   const dentro = alertas.length - fora.length
 
@@ -149,14 +150,22 @@ export function GoalAlerts() {
         {fora.length
           ? <AlertTriangle className="h-4 w-4 text-destructive" />
           : <CheckCircle2 className="h-4 w-4 text-success" />}
-        {fora.length ? `${fora.length} indicador(es) pedem atenção` : 'Tudo dentro da meta neste período'}
-        {dentro > 0 && (
-          <button type="button" onClick={() => setTodos((v) => !v)} className="ml-auto cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-            {todos ? 'Mostrar só os de atenção' : `Ver também os ${dentro} dentro da meta`}
-          </button>
+        {fora.length
+          ? `${fora.length} ${fora.length === 1 ? 'indicador pede' : 'indicadores pedem'} atenção`
+          : 'Tudo dentro da meta neste período'}
+        {fora.length > 0 && (
+          <span className="font-normal text-muted-foreground">· {dentro} dentro da meta</span>
         )}
+        <div className="ml-auto flex items-center gap-1">
+          {aberto && dentro > 0 && (
+            <button type="button" onClick={() => setTodos((v) => !v)} className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
+              {todos ? 'Só os de atenção' : 'Incluir os dentro da meta'}
+            </button>
+          )}
+          {alertas.length > 0 && <BotaoDetalhes aberto={aberto} onClick={alternar} abrir="Ver quais" />}
+        </div>
       </div>
-      {visiveis.length > 0 && (
+      {aberto && visiveis.length > 0 && (
         <ul className="mt-3 grid gap-2 md:grid-cols-2">
           {visiveis.map((a) => (
             <li key={a.texto} className="flex flex-col gap-1.5 rounded-md bg-muted/50 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">

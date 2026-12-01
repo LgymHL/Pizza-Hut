@@ -3,7 +3,7 @@ import { useDashboard } from '../hooks/useDashboard'
 import type { SalesCoverage } from '../types/dashboard'
 import { CHANNEL_COLORS, DailyRevenueChart, GoalAlerts, hasDailyData, unitColor } from '../components/demo/DemoUi'
 import { AreasSummary, CmvPanel, GoalsProjection, HolidayAlert } from '../components/overview/ExecutivePanels'
-import { Farol, Kpi, Painel, Rosca, SeloReal, Vazio, type EstadoMeta } from '../components/painel/ui'
+import { Farol, Kpi, Painel, Recolhivel, Rosca, SeloReal, Vazio, type EstadoMeta } from '../components/painel/ui'
 import { loadGoals, monthProgress, periodChannels } from '../demo/data'
 
 const brl0 = (value: number) =>
@@ -99,17 +99,17 @@ export default function Overview() {
       <HolidayAlert />
 
       {/* 1. Números do período (grupo e cada loja) */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Kpi titulo={units.length > 1 ? 'Faturamento do grupo' : `Faturamento ${units[0].unit.name}`} valor={brl0(total)} detalhe="Vendas faturadas no período" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
+        <Kpi compacto className="col-span-2 xl:col-span-1" titulo={units.length > 1 ? 'Faturamento do grupo' : `Faturamento ${units[0].unit.name}`} valor={brl0(total)} detalhe="Vendas faturadas no período" />
         {units.length > 1 && units.map((u) => (
-          <Kpi key={u.unit.id} titulo={`Faturamento ${u.unit.name}`} valor={brl0(u.invoicedSales)} cor={unitColor(u.unit.id)}
-            detalhe={`${pct(total ? u.invoicedSales / total : 0)} do grupo`}>
+          <Kpi compacto key={u.unit.id} titulo={u.unit.name} valor={brl0(u.invoicedSales)} cor={unitColor(u.unit.id)}
+            detalhe={`Faturamento · ${pct(total ? u.invoicedSales / total : 0)} do grupo`}>
             <Farol estado={estadoFat(u.unit.id)} />
           </Kpi>
         ))}
-        <Kpi titulo="Pedidos" valor={int(data.totalTickets)}
+        <Kpi compacto titulo="Pedidos" valor={int(data.totalTickets)}
           detalhe={estimados.length ? `${estimados.join(' e ')}: estimado pelo ticket médio` : units.map((u) => `${u.unit.name}: ${int(u.ticketCount)}`).join(' · ')} />
-        <Kpi titulo="Ticket médio" valor={brl(data.averageTicket)} detalhe={units.map((u) => `${u.unit.name}: ${brl(u.averageTicket)}`).join(' · ')} />
+        <Kpi compacto titulo="Ticket médio" valor={brl(data.averageTicket)} detalhe={units.map((u) => `${u.unit.name}: ${brl(u.averageTicket)}`).join(' · ')} />
       </div>
 
       {/* 2. Metas do mês e CMV */}
@@ -127,7 +127,17 @@ export default function Overview() {
       {/* 4. O que está fora da meta */}
       <GoalAlerts />
 
-      {/* 5. Gráficos */}
+      {/* 5. Gráficos e comparativo: fechados, abrem ao clicar */}
+      <Recolhivel
+        id="visao-graficos"
+        titulo="Gráficos e comparativo entre lojas"
+        resumo={[
+          diario && 'faturamento por dia',
+          'participação no faturamento',
+          'pedidos por canal',
+          'tabela comparativa',
+        ].filter(Boolean).join(' · ')}
+      >
       {diario && (
         <Painel titulo="Faturamento por dia" subtitulo="Por loja, em R$ (Power BI de fechamento)">
           <DailyRevenueChart />
@@ -177,6 +187,7 @@ export default function Overview() {
           </table>
         </div>
       </Painel>
+      </Recolhivel>
     </div>
   )
 }

@@ -6,7 +6,7 @@ import {
   cmvFor, deliveryForUnit, loadGoals, monthProgress, periodSummary, resetCmv, saveCmv, seloForUnit, todayISO, upcomingHolidays, weeklyWaste,
 } from '../../demo/data'
 import { unitColor } from '../demo/DemoUi'
-import { Farol, Painel, SeloExemplo, SeloReal, cn, type EstadoMeta } from '../painel/ui'
+import { BotaoDetalhes, Farol, Painel, SeloExemplo, SeloReal, cn, useAberto, type EstadoMeta } from '../painel/ui'
 
 /** R$ 418,5 mil */
 const mil = (v: number) =>
@@ -62,10 +62,15 @@ export function HolidayAlert() {
 export function GoalsProjection({ units, endDate }: { units: Unit[]; endDate: string }) {
   const goals = loadGoals()
   const mes = new Date(`${endDate.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' })
+  const [aberto, alternar] = useAberto('visao-metas')
 
   return (
-    <Painel titulo={`Metas de faturamento — ${mes}`} subtitulo={`Realizado até ${dm(endDate)} e projeção para o fim do mês, no ritmo atual`}>
-      <div className="space-y-6">
+    <Painel
+      titulo={`Metas de faturamento — ${mes}`}
+      subtitulo={`Realizado até ${dm(endDate)} e projeção para o fim do mês`}
+      acao={<BotaoDetalhes aberto={aberto} onClick={alternar} />}
+    >
+      <div className={aberto ? 'space-y-6' : 'space-y-4'}>
         {units.map((u) => {
           const p = monthProgress(u.id, endDate, goals.revenue[u.id])
           if (!p.goal || p.mtd == null || p.projected == null) {
@@ -84,7 +89,7 @@ export function GoalsProjection({ units, endDate }: { units: Unit[]; endDate: st
               </div>
 
               {/* barra: cheio = realizado; claro = projeção até o fim do mês; fim da barra = meta */}
-              <div className="mt-3 flex items-center gap-3">
+              <div className="mt-2.5 flex items-center gap-3">
                 <div className="relative h-3 flex-1 overflow-hidden rounded-full bg-muted">
                   {!p.closed && (
                     <div className="absolute inset-y-0 left-0 rounded-full opacity-35" style={{ width: `${proj}%`, background: unitColor(u.id) }} />
@@ -94,35 +99,46 @@ export function GoalsProjection({ units, endDate }: { units: Unit[]; endDate: st
                 <span className="num w-12 text-right text-sm font-semibold">{pct0((p.mtd / p.goal) * 100)}</span>
               </div>
 
-              <div className="mt-3 grid grid-cols-3 gap-3 text-sm">
-                <div>
-                  <p className="text-xs text-muted-foreground">Realizado</p>
-                  <p className="num font-semibold">{mil(p.mtd)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Meta</p>
-                  <p className="num font-semibold">{mil(p.goal)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">{p.closed ? 'Fechou em' : 'Projeção'}</p>
-                  <p className="num font-semibold">{mil(p.projected)} <span className="text-xs font-normal text-muted-foreground">({pct0((p.projected / p.goal) * 100)})</span></p>
-                </div>
-              </div>
+              {/* linha curta, sempre visível */}
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                <span className="num text-foreground">{mil(p.mtd)}</span> de <span className="num text-foreground">{mil(p.goal)}</span>
+                {' · '}{p.closed ? 'fechou em' : 'projeção'} <span className="num text-foreground">{pct0((p.projected / p.goal) * 100)}</span> da meta
+              </p>
 
-              {!p.closed && faltam > 0 && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Para bater a meta: <span className="num text-foreground">{mil(faltam / Math.max(1, dias))}</span> por dia nos {dias} dias restantes.
-                </p>
+              {aberto && (
+                <>
+                  <div className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Realizado</p>
+                      <p className="num font-semibold">{mil(p.mtd)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Meta</p>
+                      <p className="num font-semibold">{mil(p.goal)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">{p.closed ? 'Fechou em' : 'Projeção'}</p>
+                      <p className="num font-semibold">{mil(p.projected)}</p>
+                    </div>
+                  </div>
+                  {!p.closed && faltam > 0 && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Para bater a meta: <span className="num text-foreground">{mil(faltam / Math.max(1, dias))}</span> por dia nos {dias} dias restantes.
+                    </p>
+                  )}
+                </>
               )}
             </div>
           )
         })}
       </div>
-      <p className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-foreground/80" /> realizado</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-foreground/30" /> projeção até o fim do mês</span>
-        <span>fim da barra = meta</span>
-      </p>
+      {aberto && (
+        <p className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-foreground/80" /> realizado</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-foreground/30" /> projeção até o fim do mês</span>
+          <span>fim da barra = meta</span>
+        </p>
+      )}
     </Painel>
   )
 }
@@ -184,51 +200,64 @@ export function CmvPanel({ units, endDate }: { units: Unit[]; endDate: string })
   const month = endDate.slice(0, 7)
   const [editing, setEditing] = useState<string | null>(null)
   const [, refresh] = useState(0)
+  const [aberto, alternar] = useAberto('visao-cmv')
 
   const rows = units.map((u) => ({ u, c: cmvFor(u.id, month, endDate) }))
   const algumExemplo = rows.some((r) => r.c?.exemplo)
 
   return (
-    <Painel titulo="CMV do mês" subtitulo={`Custo da mercadoria vendida ÷ faturamento. A franquia exige entre ${pct0(goals.cmvMinPct)} e ${pct0(goals.cmvMaxPct)}.`} exemplo={algumExemplo}>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+    <Painel
+      titulo="CMV do mês"
+      subtitulo={`Faixa da franquia: ${pct0(goals.cmvMinPct)} a ${pct0(goals.cmvMaxPct)}`}
+      exemplo={algumExemplo}
+      acao={<BotaoDetalhes aberto={aberto} onClick={alternar} />}
+    >
+      <div className="grid grid-cols-2 gap-3">
         {rows.map(({ u, c }) => {
           if (!c) return <p key={u.id} className="text-sm text-muted-foreground">{u.name}: sem faturamento no mês.</p>
           const acima = c.pct > goals.cmvMaxPct
           const abaixo = c.pct < goals.cmvMinPct
           const ok = !acima && !abaixo
           return (
-            <div key={u.id} className="rounded-lg border border-border bg-muted/30 p-4">
+            <div key={u.id} className="min-w-0 rounded-lg border border-border bg-muted/30 p-3 sm:p-4">
               <p className="flex items-center gap-2 text-sm font-semibold"><Dot unitId={u.id} />{u.name}</p>
-              <p className="num mt-2 text-3xl font-semibold">{pct1(c.pct)}</p>
+              <p className="num mt-1.5 text-2xl font-semibold sm:text-3xl">{pct1(c.pct)}</p>
               <span className={cn(
-                'mt-2 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium',
+                'mt-2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium',
                 ok ? 'border-success/40 bg-success/10 text-success' : 'border-destructive/40 bg-destructive/10 text-destructive',
               )}>
                 <span className={cn('h-2 w-2 rounded-full', ok ? 'bg-success' : 'bg-destructive')} />
-                {ok ? 'Dentro da faixa' : acima ? `Acima da faixa (+${one(c.pct - goals.cmvMaxPct)} p.p.)` : `Abaixo da faixa (−${one(goals.cmvMinPct - c.pct)} p.p.)`}
+                {ok ? 'Dentro da faixa' : acima ? `Acima (+${one(c.pct - goals.cmvMaxPct)} p.p.)` : `Abaixo (−${one(goals.cmvMinPct - c.pct)} p.p.)`}
               </span>
-              <p className="mt-3 text-xs text-muted-foreground">
-                Custo <span className="num text-foreground">{mil(c.valor)}</span> · faturamento <span className="num text-foreground">{mil(c.faturamento)}</span>
-              </p>
-              {canEdit && editing !== u.id && (
-                <div className="mt-2 flex gap-3 text-xs">
-                  <button type="button" onClick={() => setEditing(u.id)} className="inline-flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground">
-                    <Pencil className="h-3 w-3" /> {c.exemplo ? 'Informar valores reais' : 'Editar'}
-                  </button>
-                  {!c.exemplo && (
-                    <button type="button" onClick={() => { resetCmv(u.id, month); refresh((x) => x + 1) }} className="inline-flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground">
-                      <RotateCcw className="h-3 w-3" /> Exemplo
-                    </button>
+              {aberto && (
+                <>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Custo <span className="num text-foreground">{mil(c.valor)}</span> · faturamento <span className="num text-foreground">{mil(c.faturamento)}</span>
+                  </p>
+                  {canEdit && editing !== u.id && (
+                    <div className="mt-2 flex gap-3 text-xs">
+                      <button type="button" onClick={() => setEditing(u.id)} className="inline-flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground">
+                        <Pencil className="h-3 w-3" /> {c.exemplo ? 'Informar valores reais' : 'Editar'}
+                      </button>
+                      {!c.exemplo && (
+                        <button type="button" onClick={() => { resetCmv(u.id, month); refresh((x) => x + 1) }} className="inline-flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground">
+                          <RotateCcw className="h-3 w-3" /> Exemplo
+                        </button>
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
-              {canEdit && editing === u.id && (
-                <CmvForm unitId={u.id} month={month} initial={c} onDone={() => { setEditing(null); refresh((x) => x + 1) }} />
+                  {canEdit && editing === u.id && (
+                    <CmvForm unitId={u.id} month={month} initial={c} onDone={() => { setEditing(null); refresh((x) => x + 1) }} />
+                  )}
+                </>
               )}
             </div>
           )
         })}
       </div>
+      {aberto && (
+        <p className="mt-3 text-xs text-muted-foreground">CMV = custo da mercadoria vendida ÷ faturamento (custo = estoque inicial + compras − estoque final).</p>
+      )}
     </Painel>
   )
 }
